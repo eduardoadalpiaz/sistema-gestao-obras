@@ -80,6 +80,14 @@ Os scripts ficam em `scripts/`. A pasta `backups/` fica fora do GitHub (tem dado
 # agendar todo dia às 03:00 (crontab -e na VM)
 0 3 * * * cd ~/sistema-gestao-obras && ./scripts/backup-banco.sh >> backups/backup.log 2>&1
 
+# cópia no Azure Blob Storage: com AZURE_STORAGE_ACCOUNT definida, o mesmo script envia o backup
+# para o container "backups" usando a identidade gerenciada da VM (sem chave nem senha)
+0 3 * * * cd ~/sistema-gestao-obras && AZURE_STORAGE_ACCOUNT=nome-da-conta ./scripts/backup-banco.sh >> backups/backup.log 2>&1
+
+# na VM: baixa do Azure o backup mais novo e testa a restauração num banco descartável
+AZURE_STORAGE_ACCOUNT=nome-da-conta ./scripts/baixar-backup-azure.sh
+./scripts/restaurar-backup.sh backups/azure/obras-AAAAMMDD-HHMMSS.sql.gz
+
 # no Mac: baixa o backup mais novo da VM para ~/backups-obras
 ./scripts/baixar-backup.sh
 
