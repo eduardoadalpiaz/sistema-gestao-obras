@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Backup do banco: exporta com pg_dump, comprime e mantém só os mais novos.
 # Uso (na VM, em qualquer pasta): ./scripts/backup-banco.sh
-# Opcionais: BACKUP_DIR (pasta, padrão "backups") e KEEP (quantos guardar, padrão 14).
+# Opcionais: BACKUP_DIR (pasta, padrão "backups"), KEEP (quantos guardar, padrão 14)
+# e AZURE_STORAGE_ACCOUNT (se definida, envia uma cópia ao Azure Blob Storage).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -31,7 +32,19 @@ fi
 mv "$PARCIAL" "$ARQUIVO"
 echo "Backup gravado: $ARQUIVO"
 
+# com AZURE_STORAGE_ACCOUNT definida, guarda também uma cópia no Azure Blob Storage
+ENVIO_FALHOU=0
+if [ -n "${AZURE_STORAGE_ACCOUNT:-}" ]; then
+  bash scripts/enviar-backup-azure.sh "$ARQUIVO" || ENVIO_FALHOU=1
+fi
+
 # apaga os mais antigos, só depois de o novo estar salvo
 ls -1 "$BACKUP_DIR"/obras-*.sql.gz | sort -r | tail -n +"$((KEEP + 1))" | while read -r antigo; do
   rm -f "$antigo"
 done
+
+# o backup local já está salvo; se a cópia no Azure falhou, avisa com erro para o cron registrar
+if [ "$ENVIO_FALHOU" -ne 0 ]; then
+  echo "ERRO: o backup local foi gravado, mas a cópia no Azure falhou." >&2
+  exit 1
+fi
